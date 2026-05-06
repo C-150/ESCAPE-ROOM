@@ -1,0 +1,711 @@
+<!DOCTYPE HTML>
+<html lang="pt">
+<head>
+<title>TERMINAL PROTOCOL: THE LOST FORMULA</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<style>
+:root {
+  --green: #00ff41; --green-dim: #00aa2a; --green-glow: rgba(0,255,65,0.13);
+  --red: #ff2020; --red-glow: rgba(255,32,32,0.22);
+  --gold: #ffd700; --cyan: #00cfff; --orange: #ff8800;
+  --bg: #020c02; --panel: rgba(0,18,0,0.95);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--green);font-family:'Share Tech Mono',monospace;}
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.10) 2px,rgba(0,0,0,0.10) 4px);pointer-events:none;z-index:9999;}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,0.8) 100%);pointer-events:none;z-index:9998;}
+#matrix-canvas{position:fixed;inset:0;z-index:0;opacity:0.05;pointer-events:none;}
+#penalty-flash{display:none;position:fixed;inset:0;background:rgba(255,20,20,0.25);z-index:20000;pointer-events:none;animation:flash-fade 0.8s ease forwards;}
+@keyframes flash-fade{0%{opacity:1}100%{opacity:0}}
+#win-flash{display:none;position:fixed;inset:0;background:rgba(0,255,65,0.12);z-index:20000;pointer-events:none;animation:flash-fade 1s ease forwards;}
+#penalty-toast{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.95);border:2px solid var(--red);color:var(--red);font-family:'VT323',monospace;font-size:44px;padding:20px 50px;letter-spacing:4px;z-index:20001;text-shadow:0 0 20px var(--red);text-align:center;animation:toast-pop 0.25s ease;}
+@keyframes toast-pop{from{transform:translate(-50%,-50%) scale(0.4) rotate(-5deg)}to{transform:translate(-50%,-50%) scale(1) rotate(0)}}
+#bomb-overlay{display:none;position:fixed;inset:0;z-index:19000;background:#000;flex-direction:column;align-items:center;justify-content:center;gap:18px;}
+#bomb-overlay.visible{display:flex;}
+#bomb-svg{animation:bomb-pulse 0.3s ease infinite alternate;}
+@keyframes bomb-pulse{from{filter:drop-shadow(0 0 10px #ff0000)}to{filter:drop-shadow(0 0 40px #ff4400) brightness(1.3)}}
+#explosion-overlay{display:none;position:fixed;inset:0;z-index:19500;background:#fff;flex-direction:column;align-items:center;justify-content:center;}
+#explosion-overlay.visible{display:flex;}
+#explosion-svg{animation:explode-in 0.5s ease forwards;}
+@keyframes explode-in{from{transform:scale(0) rotate(0)}to{transform:scale(3) rotate(15deg)}}
+#app{position:relative;z-index:1;width:100vw;height:100vh;display:flex;flex-direction:column;}
+#topbar{display:flex;justify-content:space-between;align-items:center;padding:6px 18px;border-bottom:1px solid rgba(0,255,65,0.13);background:rgba(0,10,0,0.85);font-size:10px;letter-spacing:1px;flex-shrink:0;z-index:10;backdrop-filter:blur(4px);}
+.topbar-section{display:flex;gap:16px;align-items:center;}
+#timer-display{font-family:'VT323',monospace;font-size:40px;color:var(--green);text-shadow:0 0 12px var(--green);letter-spacing:5px;transition:color 0.3s,text-shadow 0.3s;}
+#timer-display.warning{color:var(--orange);text-shadow:0 0 12px var(--orange);animation:pulse 0.6s infinite;}
+#timer-display.danger{color:var(--red);text-shadow:0 0 18px var(--red);animation:pulse 0.25s infinite;}
+@keyframes pulse{50%{opacity:0.3}}
+.topbar-logo{font-family:'Orbitron',sans-serif;font-weight:900;font-size:11px;letter-spacing:3px;color:var(--green);text-shadow:0 0 8px var(--green);}
+#progress-wrap{padding:4px 18px;background:rgba(0,0,0,0.5);display:flex;align-items:center;gap:10px;font-size:9px;flex-shrink:0;border-bottom:1px solid rgba(0,255,65,0.06);}
+#progress-bar{flex:1;height:4px;background:#050f05;border:1px solid #0a3a0a;border-radius:2px;overflow:hidden;}
+#progress-fill{height:100%;background:linear-gradient(90deg,var(--green-dim),var(--green));box-shadow:0 0 10px var(--green);transition:width 0.6s cubic-bezier(.4,0,.2,1);}
+#main{display:flex;flex:1;overflow:hidden;}
+#sidebar{width:195px;border-right:1px solid rgba(0,255,65,0.07);padding:10px;font-size:10px;display:flex;flex-direction:column;gap:7px;background:rgba(0,4,0,0.6);flex-shrink:0;overflow-y:auto;backdrop-filter:blur(3px);}
+.sidebar-title{color:var(--green-dim);border-bottom:1px solid #0a2a0a;padding-bottom:3px;letter-spacing:2px;font-size:8px;margin-top:4px;}
+.mission-item{padding:5px 7px;border-left:2px solid #0a2a0a;color:#1a5a1a;font-size:9px;line-height:1.5;transition:all 0.3s;}
+.mission-item.done{border-color:var(--green-dim);color:var(--green-dim);}
+.mission-item.active{border-color:var(--green);color:var(--green);background:var(--green-glow);animation:mission-glow 2s ease infinite;}
+.mission-item.active::before{content:'▶ ';}
+.mission-item.done::before{content:'✓ ';}
+@keyframes mission-glow{0%,100%{background:var(--green-glow)}50%{background:rgba(0,255,65,0.06)}}
+#score-display{font-family:'VT323',monospace;font-size:32px;color:var(--gold);text-shadow:0 0 10px var(--gold);text-align:center;transition:transform 0.15s;}
+#score-display.bump{transform:scale(1.3);}
+#lives-display{font-family:'VT323',monospace;font-size:22px;color:var(--red);text-shadow:0 0 8px var(--red);text-align:center;letter-spacing:4px;}
+.hint-box{background:rgba(0,255,65,0.02);border:1px solid #0a2a0a;padding:7px;font-size:9px;color:#2a7a2a;line-height:1.7;border-radius:2px;}
+.qr-section{display:flex;flex-direction:column;align-items:center;gap:4px;}
+.qr-label{font-size:7px;color:var(--green-dim);letter-spacing:1px;text-align:center;}
+#qr-canvas{border:1px solid #0a3a0a;background:#000;image-rendering:pixelated;border-radius:2px;cursor:pointer;}
+#qr-canvas:hover{border-color:var(--green);box-shadow:0 0 10px var(--green-glow);}
+.qr-hint-text{font-size:8px;color:#1a5a1a;text-align:center;line-height:1.5;max-width:175px;}
+#qr-hint-label{font-size:8px;color:var(--gold);text-align:center;letter-spacing:1px;}
+.qr-url{font-size:7px;color:#0a4a0a;text-align:center;word-break:break-all;max-width:175px;margin-top:2px;}
+#stage-area{flex:1;padding:16px 22px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;position:relative;}
+.page{display:none;flex-direction:column;gap:11px;animation:pageIn 0.45s cubic-bezier(.4,0,.2,1);}
+.page.active{display:flex;}
+@keyframes pageIn{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:translateX(0)}}
+#page-intro{align-items:center;justify-content:center;min-height:100%;text-align:center;gap:22px;}
+.intro-logo{font-family:'Orbitron',sans-serif;font-weight:900;font-size:30px;color:var(--green);text-shadow:0 0 30px var(--green),0 0 60px rgba(0,255,65,0.25);letter-spacing:6px;animation:logo-flicker 4s steps(1) infinite;}
+@keyframes logo-flicker{0%,89%,91%,93%,100%{opacity:1}90%,92%{opacity:0.3}}
+.intro-subtitle{font-size:12px;color:var(--green-dim);letter-spacing:3px;}
+.intro-box{background:rgba(0,10,0,0.8);border:1px solid #0a3a0a;border-left:3px solid var(--green);padding:18px 26px;max-width:520px;text-align:left;font-size:11px;line-height:1.9;color:#4a9a4a;}
+.intro-box b{color:var(--green);}
+.intro-box .warn-text{color:var(--red);}
+.btn-start{font-family:'Orbitron',sans-serif;font-weight:700;background:transparent;border:2px solid var(--green);color:var(--green);padding:13px 48px;font-size:14px;letter-spacing:4px;cursor:pointer;text-transform:uppercase;transition:all 0.3s;position:relative;overflow:hidden;animation:btn-glow 2s ease infinite;}
+.btn-start:hover{box-shadow:0 0 30px var(--green-glow);transform:scale(1.03);background:var(--green-glow);}
+@keyframes btn-glow{0%,100%{box-shadow:0 0 10px rgba(0,255,65,0.2)}50%{box-shadow:0 0 25px rgba(0,255,65,0.5)}}
+.stage-header{display:flex;align-items:baseline;gap:14px;border-bottom:1px solid #0a2a0a;padding-bottom:9px;}
+.stage-num{font-family:'VT323',monospace;font-size:50px;color:var(--green-dim);line-height:1;}
+.stage-title{font-family:'VT323',monospace;font-size:28px;letter-spacing:3px;text-shadow:0 0 12px var(--green);text-transform:uppercase;}
+.stage-module{font-size:9px;color:var(--green-dim);letter-spacing:2px;margin-top:2px;}
+.narrative{font-size:11px;color:#4a9a4a;line-height:1.9;}
+.narrative span{color:var(--green);}
+.narrative .danger-text{color:var(--red);}
+.question-block{background:rgba(0,8,0,0.7);border:1px solid #0a3a0a;border-left:3px solid var(--green-dim);padding:13px 16px;transition:border-color 0.3s;}
+.question-block:hover{border-left-color:var(--green);}
+.question-label{font-size:8px;color:var(--green-dim);letter-spacing:2px;margin-bottom:7px;}
+.question-text{font-size:12px;color:var(--green);margin-bottom:10px;line-height:1.7;}
+.question-text code{color:var(--gold);background:rgba(255,215,0,0.07);padding:1px 5px;border:1px solid rgba(255,215,0,0.18);border-radius:2px;}
+.options-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+.opt-btn{background:transparent;border:1px solid #0a3a0a;color:#3a8a3a;padding:9px 11px;font-family:'Share Tech Mono',monospace;font-size:10px;cursor:pointer;text-align:left;transition:all 0.2s;border-radius:1px;}
+.opt-btn:hover{border-color:var(--green);color:var(--green);background:var(--green-glow);}
+.opt-btn.selected{border-color:var(--green);color:var(--green);background:var(--green-glow);}
+.opt-btn.correct{border-color:var(--green);background:rgba(0,255,65,0.18);color:var(--green);box-shadow:0 0 10px rgba(0,255,65,0.2);}
+.opt-btn.wrong{border-color:var(--red);background:rgba(255,32,32,0.12);color:var(--red);}
+.opt-btn:disabled{cursor:default;}
+.opt-letter{display:inline-block;width:20px;font-size:9px;color:var(--green-dim);}
+.input-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+input[type="text"]{background:#000;border:1px solid var(--green-dim);color:var(--green);padding:9px 13px;font-family:'Share Tech Mono',monospace;font-size:14px;outline:none;width:150px;letter-spacing:3px;transition:border-color 0.2s,box-shadow 0.2s;}
+input[type="text"]:focus{border-color:var(--green);box-shadow:0 0 12px rgba(0,255,65,0.18);}
+.btn-action{background:var(--green);color:#000;border:none;padding:9px 20px;font-family:'Share Tech Mono',monospace;font-size:11px;font-weight:bold;cursor:pointer;letter-spacing:1px;text-transform:uppercase;transition:all 0.2s;}
+.btn-action:hover{background:#fff;box-shadow:0 0 20px rgba(255,255,255,0.25);}
+.btn-action:active{transform:scale(0.97);}
+.chem-diagram{background:rgba(0,8,0,0.6);border:1px solid #0a3a0a;padding:13px;font-family:'Share Tech Mono',monospace;font-size:11px;color:#4a9a4a;line-height:2.2;border-left:3px solid #0a6a0a;}
+.chem-formula{color:var(--gold);font-size:14px;}
+.equation-display{font-family:'VT323',monospace;font-size:24px;color:var(--gold);text-align:center;padding:11px;background:rgba(0,8,0,0.6);border:1px solid #1a4a00;letter-spacing:2px;text-shadow:0 0 8px var(--gold);}
+.bomb-title{font-family:'VT323',monospace;font-size:46px;color:var(--red);text-shadow:0 0 20px var(--red);letter-spacing:4px;animation:pulse 0.4s infinite;}
+.bomb-wire-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;max-width:390px;}
+.wire-btn{padding:16px 7px;border:2px solid;background:transparent;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;transition:all 0.2s;border-radius:2px;}
+.wire-btn:hover{transform:scale(1.05);}
+.wire-btn.wire-red{border-color:#ff0000;color:#ff0000;}
+.wire-btn.wire-blue{border-color:#00cfff;color:#00cfff;}
+.wire-btn.wire-yellow{border-color:#ffd700;color:#ffd700;}
+.wire-btn.wire-green{border-color:#00ff41;color:#00ff41;}
+.wire-btn.wire-white{border-color:#ffffff;color:#ffffff;}
+.wire-btn.wire-orange{border-color:#ff8800;color:#ff8800;}
+.wire-btn:hover.wire-red{background:rgba(255,0,0,0.1);box-shadow:0 0 15px rgba(255,0,0,0.3);}
+.wire-btn:hover.wire-blue{background:rgba(0,207,255,0.1);box-shadow:0 0 15px rgba(0,207,255,0.3);}
+.wire-btn:hover.wire-yellow{background:rgba(255,215,0,0.1);box-shadow:0 0 15px rgba(255,215,0,0.3);}
+.wire-btn:hover.wire-green{background:rgba(0,255,65,0.1);box-shadow:0 0 15px rgba(0,255,65,0.3);}
+.wire-btn:hover.wire-white{background:rgba(255,255,255,0.1);box-shadow:0 0 15px rgba(255,255,255,0.3);}
+.wire-btn:hover.wire-orange{background:rgba(255,136,0,0.1);box-shadow:0 0 15px rgba(255,136,0,0.3);}
+.bomb-countdown{font-family:'VT323',monospace;font-size:72px;color:var(--red);text-shadow:0 0 30px var(--red),0 0 60px rgba(255,0,0,0.3);letter-spacing:8px;}
+.bomb-question{background:rgba(30,0,0,0.8);border:1px solid #550000;border-left:3px solid var(--red);padding:13px 16px;max-width:480px;width:100%;}
+.bomb-question .question-text{color:#ffaaaa;}
+#console-panel{width:220px;border-left:1px solid rgba(0,255,65,0.07);display:flex;flex-direction:column;background:rgba(0,4,0,0.6);flex-shrink:0;backdrop-filter:blur(3px);}
+#console-title{padding:6px 10px;border-bottom:1px solid #0a2a0a;font-size:8px;letter-spacing:2px;color:var(--green-dim);}
+#console-log{flex:1;overflow-y:auto;padding:7px;font-size:8px;line-height:1.9;color:#2a6a2a;display:flex;flex-direction:column;gap:1px;}
+.log-line{border-left:2px solid #0a2a0a;padding-left:5px;animation:fadeIn 0.3s;word-break:break-word;}
+.log-line.err{border-color:var(--red);color:#aa2020;}
+.log-line.ok{border-color:var(--green);color:var(--green-dim);}
+.log-line.warn{border-color:var(--gold);color:#aa8800;}
+.log-line.sys{border-color:#004a8a;color:#005a9a;}
+.log-line.penalty{border-color:var(--red);color:var(--red);font-weight:bold;}
+.log-line.score{border-color:var(--gold);color:var(--gold);}
+.log-line.bomb{border-color:#ff4400;color:#ff4400;}
+#page-result{align-items:center;justify-content:center;min-height:100%;text-align:center;gap:18px;}
+.result-title{font-family:'VT323',monospace;font-size:64px;letter-spacing:6px;text-shadow:0 0 40px currentColor;animation:result-in 0.6s cubic-bezier(.4,0,.2,1);}
+@keyframes result-in{from{transform:scale(0.3) rotate(-10deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
+.result-title.win{color:var(--gold);}
+.result-title.lose{color:var(--red);}
+.result-formula{font-size:17px;background:#000;border:1px dashed var(--gold);color:var(--gold);padding:18px 36px;letter-spacing:2px;font-family:'VT323',monospace;text-shadow:0 0 10px var(--gold);white-space:pre-line;max-width:540px;}
+.final-score{font-family:'VT323',monospace;font-size:48px;color:var(--gold);}
+#btn-restart{font-family:'Share Tech Mono',monospace;background:transparent;border:1px solid var(--green);color:var(--green);padding:11px 28px;cursor:pointer;font-size:13px;letter-spacing:2px;text-transform:uppercase;transition:all 0.2s;}
+#btn-restart:hover{background:var(--green-glow);box-shadow:0 0 20px var(--green-glow);}
+.stat-row{display:flex;gap:18px;align-items:center;flex-wrap:wrap;}
+.stat-pill{background:rgba(0,255,65,0.05);border:1px solid #0a3a0a;padding:4px 11px;font-size:9px;color:var(--green-dim);}
+.stat-pill span{color:var(--green);}
+.blink{animation:blink 1s steps(1) infinite;}
+@keyframes blink{50%{opacity:0}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes glitch-shake{0%,100%{transform:translate(0)}20%{transform:translate(-8px,4px) skewX(2deg)}40%{transform:translate(8px,-4px) skewX(-2deg)}60%{transform:translate(-4px,8px)}80%{transform:translate(4px,-4px)}}
+.glitch-anim{animation:glitch-shake 0.5s ease;}
+.data-table{width:100%;border-collapse:collapse;font-size:10px;}
+.data-table th{padding:5px 9px;border:1px solid #0a3a0a;color:var(--green-dim);background:rgba(0,20,0,0.5);text-align:left;letter-spacing:1px;font-size:9px;}
+.data-table td{padding:5px 9px;border:1px solid #061806;color:#3a8a3a;}
+.data-table tr:hover td{background:var(--green-glow);color:var(--green);}
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-track{background:#000;}
+::-webkit-scrollbar-thumb{background:#0a3a0a;border-radius:2px;}
+::-webkit-scrollbar-thumb:hover{background:var(--green-dim);}
+</style>
+</head>
+<body>
+
+<canvas id="matrix-canvas"></canvas>
+<div id="penalty-flash"></div>
+<div id="win-flash"></div>
+<div id="penalty-toast">⚠ −60 SEG ⚠<br><span style="font-size:22px;letter-spacing:2px">MÓDULO REINICIADO</span></div>
+
+<div id="bomb-overlay">
+  <div style="font-family:'VT323',monospace;font-size:34px;color:var(--red);letter-spacing:4px;animation:pulse 0.3s infinite">⚠ PENALIDADE ATIVADA ⚠</div>
+  <svg id="bomb-svg" width="140" height="140" viewBox="0 0 140 140">
+    <circle cx="70" cy="85" r="50" fill="#0a0000" stroke="#ff2020" stroke-width="3"/>
+    <circle cx="70" cy="85" r="45" fill="#050000"/>
+    <path d="M70 35 Q90 15 108 6" stroke="#ff8800" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <circle cx="108" cy="6" r="5" fill="#ffff00"><animate attributeName="r" values="3;7;3" dur="0.3s" repeatCount="indefinite"/></circle>
+    <text x="70" y="94" text-anchor="middle" font-size="38" fill="#ff2020" opacity="0.7">💣</text>
+  </svg>
+  <div id="bomb-overlay-msg" style="font-family:'VT323',monospace;font-size:20px;color:#ff4444;letter-spacing:2px;text-align:center">ERRO CRÍTICO — RECUANDO...</div>
+</div>
+
+<div id="explosion-overlay">
+  <svg id="explosion-svg" width="260" height="260" viewBox="0 0 260 260">
+    <polygon points="130,15 150,90 215,70 168,125 230,145 160,152 178,215 130,175 82,215 100,152 30,145 92,125 45,70 110,90" fill="#ff4400" stroke="#ffff00" stroke-width="3"/>
+    <circle cx="130" cy="130" r="50" fill="#ffff00" opacity="0.8"/>
+    <circle cx="130" cy="130" r="28" fill="#ffffff"/>
+    <text x="130" y="140" text-anchor="middle" font-family="VT323" font-size="28" fill="#000">BOOM!</text>
+  </svg>
+  <div style="font-family:'VT323',monospace;font-size:44px;color:#ff4400;text-shadow:0 0 40px #ff4400;letter-spacing:4px">EXPLOSÃO!</div>
+</div>
+
+<div id="app">
+  <div id="topbar">
+    <div class="topbar-section">
+      <span class="topbar-logo">⬡ TERMINAL PROTOCOL</span>
+      <span style="color:var(--green-dim);font-size:9px">v5.0 // DEEP_LAB_09</span>
+    </div>
+    <div><span id="timer-display">04:00</span></div>
+    <div class="topbar-section">
+      <span style="font-size:9px">OP: <span style="color:var(--green)">AGENTE</span></span>
+      <span class="blink" style="color:var(--green)">⬤</span>
+    </div>
+  </div>
+
+  <div id="progress-wrap">
+    <span style="color:var(--green-dim)">MISSÃO</span>
+    <div id="progress-bar"><div id="progress-fill" style="width:0%"></div></div>
+    <span id="progress-label" style="color:var(--green-dim)">0 / 4</span>
+  </div>
+
+  <div id="main">
+    <div id="sidebar">
+      <div class="sidebar-title">// MÓDULOS</div>
+      <div class="mission-item active" id="m0">00 — Briefing</div>
+      <div class="mission-item" id="m1">01 — pH &amp; Ácidos/Bases</div>
+      <div class="mission-item" id="m2">02 — Equações &amp; Estequio.</div>
+      <div class="mission-item" id="m3">03 — Tabela Periódica</div>
+      <div class="mission-item" id="m4">04 — Bomba Química 💣</div>
+      <div class="sidebar-title" style="margin-top:6px">// PONTUAÇÃO</div>
+      <div id="score-display">0000</div>
+      <div class="sidebar-title">// VIDAS</div>
+      <div id="lives-display">♥ ♥ ♥</div>
+      <div class="sidebar-title">// DICA</div>
+      <div class="hint-box" id="hint-box">Inicia a missão para ver dicas...</div>
+      <div class="sidebar-title">// QR — APOIO</div>
+      <div class="qr-section">
+        <div id="qr-hint-label">MÓDULO 00</div>
+        <canvas id="qr-canvas" width="130" height="130" title="Clica para abrir link de apoio"></canvas>
+        <div class="qr-label">↑ Clica ou digitaliza</div>
+        <div class="qr-hint-text" id="qr-hint-desc">Inicia para ativar</div>
+        <div class="qr-url" id="qr-url-display"></div>
+      </div>
+    </div>
+
+    <div id="stage-area">
+
+      <!-- PAGE 0: INTRO -->
+      <div class="page active" id="page-intro" style="align-items:center;justify-content:center;min-height:calc(100vh - 120px);text-align:center;gap:20px;">
+        <div class="intro-logo">TERMINAL PROTOCOL</div>
+        <div class="intro-subtitle">THE LOST FORMULA // QUÍMICA 10º ANO</div>
+        <div class="intro-box">
+          <b>> BRIEFING — NÍVEL ALFA</b><br><br>
+          O laboratório <b>DEEP_LAB_09</b> foi comprometido.<br>
+          A <b>Fórmula Perdida</b> está encriptada em <b>4 módulos</b> de segurança química.<br><br>
+          <b>> REGRAS:</b><br>
+          • Cada erro = <span class="warn-text">−60 segundos</span> + regresso ao módulo<br>
+          • 3 erros fatais = <span class="warn-text">SISTEMA COMPROMETIDO</span><br>
+          • Módulo 4 = <span class="warn-text">bomba real</span> — corta o fio errado e explode<br>
+          • QR codes na sidebar = links de apoio reais (clica!)<br><br>
+          <b>> TEMPO LIMITE: 4:00 MINUTOS</b>
+        </div>
+        <div class="stat-row" style="justify-content:center">
+          <div class="stat-pill">MÓDULOS: <span>4</span></div>
+          <div class="stat-pill">TEMPO: <span>4:00</span></div>
+          <div class="stat-pill">DIFICULDADE: <span style="color:var(--red)">EXTREMO</span></div>
+        </div>
+        <button class="btn-start" onclick="startGame()">▶ INICIAR MISSÃO</button>
+        <div style="font-size:9px;color:#1a4a1a;letter-spacing:2px">[ PRESSIONA ENTER PARA COMEÇAR ]</div>
+      </div>
+
+      <!-- PAGE 1: pH & ÁCIDOS/BASES -->
+      <div class="page" id="page1">
+        <div class="stage-header">
+          <div class="stage-num">01</div>
+          <div>
+            <div class="stage-title">pH &amp; Ácidos / Bases</div>
+            <div class="stage-module">MÓDULO: ESCALA pH / CLASSIFICAÇÃO / NEUTRALIZAÇÃO</div>
+          </div>
+        </div>
+        <div class="narrative">> Sistema exige <span>autenticação química</span> — pH e classificação de ácidos/bases.<br>> ⚠ Erro = <span class="danger-text">−60 segundos</span> + retorno.</div>
+        <div class="chem-diagram">
+<span class="chem-formula">Escala de pH</span>: pH = −log[H⁺]
+Ácido forte ── 0 ── 7 ── 14 ── Base forte
+pH &lt; 7 → Ácido  │  pH = 7 → Neutro  │  pH &gt; 7 → Base</div>
+        <div class="question-block">
+          <div class="question-label">// QUESTÃO 01-A — pH DA ÁGUA PURA</div>
+          <div class="question-text">Qual é o valor de pH da <code>água pura (H₂O)</code> a 25°C?</div>
+          <div class="input-row">
+            <input type="text" id="pass1" placeholder="pH = ?" maxlength="3">
+          </div>
+        </div>
+        <div class="question-block">
+          <div class="question-label">// QUESTÃO 01-B — CLASSIFICAR pH = 3</div>
+          <div class="question-text">Uma solução com <code>pH = 3</code> classifica-se como:</div>
+          <div class="options-grid" id="q1b-opts">
+            <button class="opt-btn" onclick="selectOpt(this,'q1b','a')"><span class="opt-letter">A</span>Base forte (pH &gt; 7)</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q1b','b')"><span class="opt-letter">B</span>Solução neutra</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q1b','c')"><span class="opt-letter">C</span>Ácido fraco (4–6)</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q1b','d')"><span class="opt-letter">D</span>Ácido forte (pH &lt; 4)</button>
+          </div>
+        </div>
+        <div class="question-block">
+          <div class="question-label">// QUESTÃO 01-C — H₂SO₄ É UM…</div>
+          <div class="question-text">O <code>H₂SO₄</code> (Ácido Sulfúrico) classifica-se como:</div>
+          <div class="options-grid" id="q1c-opts">
+            <button class="opt-btn" onclick="selectOpt(this,'q1c','a')"><span class="opt-letter">A</span>Ácido forte (doa 2 H⁺)</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q1c','b')"><span class="opt-letter">B</span>Base forte</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q1c','c')"><span class="opt-letter">C</span>Ácido fraco</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q1c','d')"><span class="opt-letter">D</span>Sal neutro</button>
+          </div>
+        </div>
+        <div><button class="btn-action" onclick="validatePage1()">CONFIRMAR AUTENTICAÇÃO</button></div>
+      </div>
+
+      <!-- PAGE 2: EQUAÇÕES & ESTEQUIOMETRIA -->
+      <div class="page" id="page2">
+        <div class="stage-header">
+          <div class="stage-num">02</div>
+          <div>
+            <div class="stage-title">Equações &amp; Estequiometria</div>
+            <div class="stage-module">MÓDULO: NEUTRALIZAÇÃO / MASSAS MOLARES / PROPORÇÕES</div>
+          </div>
+        </div>
+        <div class="narrative">> Módulo de cálculo molecular ativado. <span>Resolve as equações</span> para avançar.<br>> ⚠ Erro = <span class="danger-text">−60 segundos</span> + retorno.</div>
+        <div class="equation-display">2 KOH + H₂SO₄ → K₂SO₄ + 2 H₂O</div>
+        <div class="chem-diagram">
+<span class="chem-formula">Massas Atómicas (g/mol):</span>
+H=1 │ O=16 │ S=32 │ K=39 │ Na=23 │ Cl=35.5
+<span class="chem-formula">M(H₂SO₄)</span> = 2×1 + 32 + 4×16 = <span style="color:var(--green)">98 g/mol</span>
+<span class="chem-formula">n = m / M</span></div>
+        <div class="question-block">
+          <div class="question-label">// QUESTÃO 02-A — PRODUTOS DA REAÇÃO</div>
+          <div class="question-text">Na reação <code>2 KOH + H₂SO₄</code>, os produtos formados são:</div>
+          <div class="options-grid" id="q2a-opts">
+            <button class="opt-btn" onclick="selectOpt(this,'q2a','a')"><span class="opt-letter">A</span>K₂SO₄ + 2 H₂O</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q2a','b')"><span class="opt-letter">B</span>KSO₄ + H₂O</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q2a','c')"><span class="opt-letter">C</span>K₂SO₃ + H₂O</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q2a','d')"><span class="opt-letter">D</span>K₂SO₄ + H₂</button>
+          </div>
+        </div>
+        <div class="question-block">
+          <div class="question-label">// QUESTÃO 02-B — MASSA MOLAR DO H₂SO₄</div>
+          <div class="question-text">Qual a massa molar do <code>H₂SO₄</code>? (H=1, S=32, O=16)</div>
+          <div class="options-grid" id="q2b-opts">
+            <button class="opt-btn" onclick="selectOpt(this,'q2b','a')"><span class="opt-letter">A</span>96 g/mol</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q2b','b')"><span class="opt-letter">B</span>98 g/mol</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q2b','c')"><span class="opt-letter">C</span>100 g/mol</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q2b','d')"><span class="opt-letter">D</span>80 g/mol</button>
+          </div>
+        </div>
+        <div class="question-block">
+          <div class="question-label">// QUESTÃO 02-C — PROPORÇÃO ESTEQUIOMÉTRICA</div>
+          <div class="question-text">Para reagir completamente com <code>2 mol de H₂SO₄</code>, quantas mol de KOH são necessárias?</div>
+          <div class="options-grid" id="q2c-opts">
+            <button class="opt-btn" onclick="selectOpt(this,'q2c','a')"><span class="opt-letter">A</span>2 mol</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q2c','b')"><span class="opt-letter">B</span>4 mol</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q2c','c')"><span class="opt-letter">C</span>1 mol</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q2c','d')"><span class="opt-letter">D</span>3 mol</button>
+          </div>
+        </div>
+        <div><button class="btn-action" onclick="validatePage2()">EXECUTAR CÁLCULOS</button></div>
+      </div>
+
+      <!-- PAGE 3: TABELA PERIÓDICA + REDOX -->
+      <div class="page" id="page3">
+        <div class="stage-header">
+          <div class="stage-num">03</div>
+          <div>
+            <div class="stage-title">Tabela Periódica &amp; Redox</div>
+            <div class="stage-module">MÓDULO: ELEMENTOS / GRUPOS / OXIDAÇÃO-REDUÇÃO</div>
+          </div>
+        </div>
+        <div class="narrative">> Arquivo de elementos e redox ativo. <span>Decifra os dados</span> para avançar.<br>> ⚠ Erro = <span class="danger-text">−60 segundos</span> + retorno.</div>
+        <table class="data-table">
+          <tr><th>Elemento</th><th>Símbolo</th><th>Z</th><th>Grupo</th><th>Período</th></tr>
+          <tr><td>Potássio</td><td style="color:var(--gold)">K</td><td>19</td><td>1 — Met. Alcalino</td><td>4</td></tr>
+          <tr><td>Enxofre</td><td style="color:var(--gold)">S</td><td>16</td><td>16 — Calcogénio</td><td>3</td></tr>
+          <tr><td>Sódio</td><td style="color:var(--gold)">Na</td><td>11</td><td>1 — Met. Alcalino</td><td>3</td></tr>
+          <tr><td>Cloro</td><td style="color:var(--gold)">Cl</td><td>17</td><td>17 — Halogéneo</td><td>3</td></tr>
+        </table>
+        <div class="question-block">
+          <div class="question-label">// QUESTÃO 03-A — GRUPO DO POTÁSSIO</div>
+          <div class="question-text">O <code>Potássio (K)</code> pertence a que grupo da tabela periódica?</div>
+          <div class="options-grid" id="q3a-opts">
+            <button class="opt-btn" onclick="selectOpt(this,'q3a','a')"><span class="opt-letter">A</span>Halogéneos (Grupo 17)</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q3a','b')"><span class="opt-letter">B</span>Metais Alcalinos (Grupo 1)</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q3a','c')"><span class="opt-letter">C</span>Gases Nobres (Grupo 18)</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q3a','d')"><span class="opt-letter">D</span>Metais de Transição</button>
+          </div>
+        </div>
+        <div class="question-block">
+          <div class="question-label">// QUESTÃO 03-B — OXIDAÇÃO ou REDUÇÃO?</div>
+          <div class="question-text">Na reação <code>Zn + CuSO₄ → ZnSO₄ + Cu</code>, o <code>Zn</code>:</div>
+          <div class="options-grid" id="q3b-opts">
+            <button class="opt-btn" onclick="selectOpt(this,'q3b','a')"><span class="opt-letter">A</span>Reduz-se (ganha e⁻)</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q3b','b')"><span class="opt-letter">B</span>Oxida-se (perde e⁻)</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q3b','c')"><span class="opt-letter">C</span>Não participa</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q3b','d')"><span class="opt-letter">D</span>É um ácido</button>
+          </div>
+        </div>
+        <div class="question-block">
+          <div class="question-label">// QUESTÃO 03-C — ELETRÓLISE DA ÁGUA</div>
+          <div class="question-text">Na eletrólise da água, qual gás se forma no <code>cátodo</code> (elétrodo negativo)?</div>
+          <div class="options-grid" id="q3c-opts">
+            <button class="opt-btn" onclick="selectOpt(this,'q3c','a')"><span class="opt-letter">A</span>Oxigénio (O₂)</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q3c','b')"><span class="opt-letter">B</span>Cloro (Cl₂)</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q3c','c')"><span class="opt-letter">C</span>Hidrogénio (H₂)</button>
+            <button class="opt-btn" onclick="selectOpt(this,'q3c','d')"><span class="opt-letter">D</span>Hélio (He)</button>
+          </div>
+        </div>
+        <div><button class="btn-action" onclick="validatePage3()">DECRYPT PERIÓDICO</button></div>
+      </div>
+
+      <!-- PAGE 4: BOMB -->
+      <div class="page" id="page4" style="align-items:center;justify-content:center;min-height:calc(100vh - 180px);text-align:center;gap:14px;">
+        <div class="bomb-title">⚠ BOMBA QUÍMICA ATIVADA ⚠</div>
+        <div id="bomb-countdown-display" class="bomb-countdown">04:00</div>
+        <div class="bomb-question">
+          <div class="question-label" style="color:#aa4444">// MISSÃO CRÍTICA — CORTA O FIO CORRETO</div>
+          <div class="question-text">Qual é o produto formado quando <code style="color:#ffaaaa">NaOH</code> reage com <code style="color:#ffaaaa">HCl</code>?</div>
+          <div style="font-size:9px;color:#551111;margin-top:4px">Cada fio = uma resposta. Apenas UM está correto!</div>
+        </div>
+        <div class="bomb-wire-grid">
+          <button class="wire-btn wire-red"    onclick="cutWire('red')"   >🔴 VERMELHO<br><span style="font-size:9px">NaCl + H₂O</span></button>
+          <button class="wire-btn wire-blue"   onclick="cutWire('blue')"  >🔵 AZUL<br><span style="font-size:9px">Na₂SO₄ + H₂</span></button>
+          <button class="wire-btn wire-yellow" onclick="cutWire('yellow')">🟡 AMARELO<br><span style="font-size:9px">NaOH₂ + Cl</span></button>
+          <button class="wire-btn wire-green"  onclick="cutWire('green')" >🟢 VERDE<br><span style="font-size:9px">NaCl + 2H₂O</span></button>
+          <button class="wire-btn wire-white"  onclick="cutWire('white')" >⚪ BRANCO<br><span style="font-size:9px">Na + HCl →?</span></button>
+          <button class="wire-btn wire-orange" onclick="cutWire('orange')">🟠 LARANJA<br><span style="font-size:9px">NaOH + Cl₂</span></button>
+        </div>
+        <div style="font-size:9px;color:#551111;letter-spacing:2px" class="blink">⚠ ERRO = EXPLOSÃO + −60 SEG ⚠</div>
+      </div>
+
+      <!-- RESULT PAGE -->
+      <div class="page" id="page-result" style="align-items:center;justify-content:center;min-height:calc(100vh - 180px);text-align:center;gap:18px;">
+        <div class="result-title" id="result-title"></div>
+        <div id="result-msg" style="font-size:12px;color:var(--green-dim);max-width:480px;line-height:1.9;text-align:center"></div>
+        <div class="result-formula" id="result-formula"></div>
+        <div class="final-score" id="final-score"></div>
+        <div id="result-stats" style="display:flex;gap:11px;flex-wrap:wrap;justify-content:center"></div>
+        <button id="btn-restart" onclick="restartGame()">▶ REINICIAR MISSÃO</button>
+      </div>
+
+    </div>
+
+    <div id="console-panel">
+      <div id="console-title">// LOG [<span id="log-count" style="color:var(--green)">0</span>]</div>
+      <div id="console-log"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const canvas=document.getElementById('matrix-canvas');
+  const ctx=canvas.getContext('2d');
+  let cols,drops;
+  const chars='アイウエオH₂SO₄KOHpH0123456789ABCDEF←→⬡';
+  function init(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;cols=Math.floor(canvas.width/16);drops=Array(cols).fill(1);}
+  function draw(){ctx.fillStyle='rgba(2,12,2,0.05)';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#00ff41';ctx.font='14px Share Tech Mono';drops.forEach((y,i)=>{const c=chars[Math.floor(Math.random()*chars.length)];ctx.fillText(c,i*16,y*16);if(y*16>canvas.height&&Math.random()>0.975)drops[i]=0;drops[i]++;});}
+  init();setInterval(draw,50);window.addEventListener('resize',init);
+})();
+
+const qrHints=[
+  {label:'MÓDULO 00 — INÍCIO',    url:'https://pt.wikipedia.org/wiki/PH',                                                          desc:'Wikipedia: Escala de pH'},
+  {label:'MÓDULO 01 — pH',        url:'https://www.khanacademy.org/science/chemistry/acids-and-bases-topic',                       desc:'Khan Academy: Ácidos e Bases'},
+  {label:'MÓDULO 02 — EQUAÇÕES',  url:'https://www.ptable.com/',                                                                   desc:'Tabela Periódica Interativa'},
+  {label:'MÓDULO 03 — PERIÓDICA', url:'https://pt.wikipedia.org/wiki/Rea%C3%A7%C3%A3o_de_oxida%C3%A7%C3%A3o-redu%C3%A7%C3%A3o',  desc:'Wikipedia: Redox'},
+  {label:'MÓDULO 04 — BOMBA 💣',  url:'https://pt.wikipedia.org/wiki/Neutraliza%C3%A7%C3%A3o_(qu%C3%ADmica)',                     desc:'Wikipedia: Neutralização'}
+];
+
+let qrInstance=null;
+function updateQR(idx){
+  const h=qrHints[Math.min(idx,qrHints.length-1)];
+  document.getElementById('qr-hint-label').textContent=h.label;
+  document.getElementById('qr-hint-desc').textContent=h.desc;
+  document.getElementById('qr-url-display').textContent=h.url.replace('https://','');
+  const canvas=document.getElementById('qr-canvas');
+  canvas.onclick=()=>window.open(h.url,'_blank');
+  function render(){
+    if(typeof QRious!=='undefined'){
+      if(qrInstance){qrInstance.value=h.url;}
+      else{qrInstance=new QRious({element:canvas,value:h.url,size:130,background:'#000000',foreground:'#00ff41',level:'M'});}
+    } else {setTimeout(render,200);}
+  }
+  render();
+}
+
+let score=0,lives=3,stagesDone=0;
+const TOTAL=4;
+let timeLeft=240,timerInterval=null,gameOver=false,currentPage=0;
+const selections={};
+const PENALTY=60;
+let logCount=0;
+
+const hintTexts=[
+  'Inicia a missão...',
+  'pH H₂O pura = 7 │ pH<7 ácido │ pH>7 base │ H₂SO₄ = ácido FORTE (doa 2 H⁺)',
+  '2KOH + H₂SO₄ → K₂SO₄ + 2H₂O │ M(H₂SO₄)=98 g/mol │ n=m/M │ proporção 2:1',
+  'K=Grupo 1 Alcalino │ Zn oxida-se (perde e⁻) │ Cátodo(-) = H₂ na eletrólise',
+  'NaOH + HCl → NaCl + H₂O │ FIO VERMELHO = correto!'
+];
+
+function startTimer(){
+  timerInterval=setInterval(()=>{
+    if(gameOver){clearInterval(timerInterval);return;}
+    timeLeft--;
+    updateTimerDisplay();
+    if(currentPage===4)document.getElementById('bomb-countdown-display').textContent=formatTime(timeLeft);
+    if(timeLeft<=0){clearInterval(timerInterval);triggerGameOver('TEMPO ESGOTADO');}
+  },1000);
+}
+function updateTimerDisplay(){
+  const el=document.getElementById('timer-display');
+  el.textContent=formatTime(timeLeft);
+  el.className=timeLeft<=30?'danger':timeLeft<=60?'warning':'';
+}
+function formatTime(s){return Math.floor(s/60).toString().padStart(2,'0')+':'+(s%60).toString().padStart(2,'0');}
+
+function log(msg,type=''){
+  logCount++;
+  document.getElementById('log-count').textContent=logCount;
+  const el=document.getElementById('console-log');
+  const line=document.createElement('div');
+  line.className='log-line '+type;
+  line.textContent='['+new Date().toTimeString().slice(0,8)+'] '+msg;
+  el.prepend(line);
+  while(el.children.length>50)el.removeChild(el.lastChild);
+}
+
+function addScore(pts){
+  score+=pts;
+  const el=document.getElementById('score-display');
+  el.textContent=score.toString().padStart(4,'0');
+  el.classList.add('bump');
+  setTimeout(()=>el.classList.remove('bump'),200);
+  log('+'+pts+' pts','score');
+}
+function updateLives(){document.getElementById('lives-display').textContent=['♥ ♥ ♥','♥ ♥','♥','✝'][3-Math.max(0,lives)];}
+function updateProgress(){
+  document.getElementById('progress-fill').style.width=(stagesDone/TOTAL*100)+'%';
+  document.getElementById('progress-label').textContent=stagesDone+' / '+TOTAL;
+}
+
+function applyPenalty(pageNum){
+  if(gameOver)return;
+  lives--;updateLives();
+  timeLeft=Math.max(0,timeLeft-PENALTY);updateTimerDisplay();
+  const flash=document.getElementById('penalty-flash');
+  const toast=document.getElementById('penalty-toast');
+  const bombO=document.getElementById('bomb-overlay');
+  flash.style.display='block';toast.style.display='block';
+  document.getElementById('stage-area').classList.add('glitch-anim');
+  bombO.classList.add('visible');
+  document.getElementById('bomb-overlay-msg').textContent='ERRO — MÓDULO '+pageNum+' REINICIADO';
+  setTimeout(()=>{
+    flash.style.display='none';toast.style.display='none';
+    document.getElementById('stage-area').classList.remove('glitch-anim');
+    bombO.classList.remove('visible');
+    resetPageUI(pageNum);
+  },1500);
+  log('⚠ −60 seg! Módulo '+pageNum+'. Vidas: '+lives,'penalty');
+  if(lives<=0){setTimeout(()=>triggerGameOver('SISTEMA COMPROMETIDO'),1600);return;}
+  if(timeLeft<=0){setTimeout(()=>triggerGameOver('TEMPO ESGOTADO'),1600);}
+}
+
+function cutWire(color){
+  if(gameOver)return;
+  if(color==='red'){
+    log('✓ Fio correto! Bomba desativada!','ok');
+    addScore(600+Math.floor(timeLeft*0.8));
+    document.getElementById('win-flash').style.display='block';
+    setTimeout(()=>document.getElementById('win-flash').style.display='none',800);
+    completeMission(4);
+    setTimeout(()=>triggerWin(),600);
+  } else {
+    if(gameOver)return;
+    lives--;updateLives();
+    timeLeft=Math.max(0,timeLeft-PENALTY);updateTimerDisplay();
+    const exp=document.getElementById('explosion-overlay');
+    exp.style.background='#fff';exp.classList.add('visible');
+    log('💥 FIO '+color.toUpperCase()+' — EXPLOSÃO!','bomb');
+    document.getElementById('app').style.animation='glitch-shake 0.5s ease';
+    setTimeout(()=>document.getElementById('app').style.animation='',600);
+    setTimeout(()=>{
+      exp.style.background='#000';
+      setTimeout(()=>{
+        exp.classList.remove('visible');
+        document.querySelectorAll('.wire-btn').forEach(b=>b.disabled=false);
+        log('Módulo 4 reiniciado. Vidas: '+lives,'penalty');
+        if(lives<=0)triggerGameOver('LABORATÓRIO DESTRUÍDO');
+        else if(timeLeft<=0)triggerGameOver('TEMPO ESGOTADO');
+      },700);
+    },650);
+  }
+}
+
+function resetPageUI(pageNum){
+  const gridMap={1:['q1b-opts','q1c-opts'],2:['q2a-opts','q2b-opts','q2c-opts'],3:['q3a-opts','q3b-opts','q3c-opts'],4:[]};
+  (gridMap[pageNum]||[]).forEach(id=>{
+    const g=document.getElementById(id);
+    if(!g)return;
+    g.querySelectorAll('.opt-btn').forEach(b=>{b.disabled=false;b.classList.remove('selected','correct','wrong');});
+  });
+  if(pageNum===1){document.getElementById('pass1').value='';delete selections['q1b'];delete selections['q1c'];}
+  if(pageNum===2){['q2a','q2b','q2c'].forEach(k=>delete selections[k]);}
+  if(pageNum===3){['q3a','q3b','q3c'].forEach(k=>delete selections[k]);}
+  if(pageNum===4){document.querySelectorAll('.wire-btn').forEach(b=>b.disabled=false);}
+}
+
+function selectOpt(btn,group,val){
+  btn.closest('.options-grid').querySelectorAll('.opt-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selections[group]=val;
+}
+function markAnswers(id,group,correct){
+  const g=document.getElementById(id);if(!g)return;
+  g.querySelectorAll('.opt-btn').forEach(btn=>{
+    btn.disabled=true;
+    const m=btn.getAttribute('onclick').match(/'([a-z])'\)/);if(!m)return;
+    const v=m[1];
+    if(v===correct)btn.classList.add('correct');
+    else if(v===selections[group]&&v!==correct)btn.classList.add('wrong');
+  });
+}
+
+function navigateToPage(num){
+  if(currentPage===0)document.getElementById('page-intro').classList.remove('active');
+  else document.getElementById('page'+currentPage).classList.remove('active');
+  currentPage=num;
+  if(num==='result')document.getElementById('page-result').classList.add('active');
+  else document.getElementById('page'+num).classList.add('active');
+  updateQR(num==='result'?4:num);
+  document.getElementById('hint-box').textContent=hintTexts[num==='result'?4:num]||hintTexts[0];
+  document.getElementById('stage-area').scrollTop=0;
+}
+function completeMission(idx){
+  stagesDone++;updateProgress();
+  const mi=document.getElementById('m'+idx);if(mi)mi.className='mission-item done';
+  const next=document.getElementById('m'+(idx+1));if(next)next.className='mission-item active';
+}
+
+function startGame(){
+  document.getElementById('m0').className='mission-item done';
+  navigateToPage(1);startTimer();
+  log('Protocolo iniciado...','sys');
+  log('4 módulos carregados.','sys');
+  log('QR codes = links reais!','warn');
+  log('Timer: 4:00','sys');
+}
+
+function validatePage1(){
+  const v=document.getElementById('pass1').value.trim();
+  if(!selections['q1b']||!selections['q1c']){log('AVISO: Responde a todas as questões.','warn');return;}
+  markAnswers('q1b-opts','q1b','d');markAnswers('q1c-opts','q1c','a');
+  const ok=(v==='7')&&selections['q1b']==='d'&&selections['q1c']==='a';
+  if(ok){log('pH=7 ✓ Acesso concedido.','ok');addScore(250+Math.floor(timeLeft*0.4));completeMission(1);setTimeout(()=>navigateToPage(2),400);}
+  else{log('ERRO: resposta incorreta.','err');applyPenalty(1);}
+}
+function validatePage2(){
+  if(!selections['q2a']||!selections['q2b']||!selections['q2c']){log('AVISO: Responde a todas as questões.','warn');return;}
+  markAnswers('q2a-opts','q2a','a');markAnswers('q2b-opts','q2b','b');markAnswers('q2c-opts','q2c','b');
+  const ok=selections['q2a']==='a'&&selections['q2b']==='b'&&selections['q2c']==='b';
+  setTimeout(()=>{
+    if(ok){log('Equações ✓','ok');addScore(350+Math.floor(timeLeft*0.35));completeMission(2);navigateToPage(3);}
+    else{log('ERRO: Cálculos incorretos.','err');applyPenalty(2);}
+  },500);
+}
+function validatePage3(){
+  if(!selections['q3a']||!selections['q3b']||!selections['q3c']){log('AVISO: Responde a todas as questões.','warn');return;}
+  markAnswers('q3a-opts','q3a','b');markAnswers('q3b-opts','q3b','b');markAnswers('q3c-opts','q3c','c');
+  const ok=selections['q3a']==='b'&&selections['q3b']==='b'&&selections['q3c']==='c';
+  setTimeout(()=>{
+    if(ok){log('Periódica + Redox ✓','ok');addScore(400+Math.floor(timeLeft*0.4));completeMission(3);navigateToPage(4);}
+    else{log('ERRO: Dados incorretos.','err');applyPenalty(3);}
+  },500);
+}
+
+function triggerWin(){
+  gameOver=true;clearInterval(timerInterval);
+  const bonus=Math.floor(timeLeft*2);addScore(bonus);
+  setTimeout(()=>{
+    navigateToPage('result');
+    document.getElementById('win-flash').style.display='block';
+    setTimeout(()=>document.getElementById('win-flash').style.display='none',1500);
+    document.getElementById('result-title').textContent='MISSÃO COMPLETA';
+    document.getElementById('result-title').className='result-title win';
+    document.getElementById('result-msg').innerHTML='A <b>Fórmula Perdida</b> foi recuperada!<br>Tempo: <span style="color:var(--green)">'+formatTime(timeLeft)+'</span> │ Bónus: <span style="color:var(--gold)">+'+bonus+'</span>';
+    document.getElementById('result-formula').textContent='2 KOH + H₂SO₄ → K₂SO₄ + 2 H₂O\nNEUTRALIZAÇÃO ÁCIDO-BASE ✓\nSulfato de Potássio + Água';
+    document.getElementById('final-score').textContent='SCORE: '+score;
+    document.getElementById('result-stats').innerHTML='<div class="stat-pill">MÓDULOS: <span>4/4</span></div><div class="stat-pill">TEMPO: <span>'+formatTime(timeLeft)+'</span></div><div class="stat-pill">VIDAS: <span>'+lives+'</span></div>';
+    for(let i=0;i<=4;i++){const m=document.getElementById('m'+i);if(m)m.className='mission-item done';}
+  },500);
+}
+function triggerGameOver(reason){
+  gameOver=true;clearInterval(timerInterval);
+  setTimeout(()=>{
+    navigateToPage('result');
+    document.getElementById('result-title').textContent=reason;
+    document.getElementById('result-title').className='result-title lose';
+    document.getElementById('result-msg').innerHTML='A fórmula ficou encriptada...<br>Revê os teus conhecimentos e tenta novamente.<br><span style="color:var(--red)">'+reason+'</span>';
+    const rf=document.getElementById('result-formula');
+    rf.textContent='2 KOH + H₂SO₄ → ??? + ???\n[ACESSO NEGADO]\nScore: '+score;
+    rf.style.color='var(--red)';rf.style.borderColor='var(--red)';
+    document.getElementById('final-score').textContent='SCORE: '+score;
+    document.getElementById('result-stats').innerHTML='<div class="stat-pill">MÓDULOS: <span>'+stagesDone+'/4</span></div><div class="stat-pill">MOTIVO: <span style="color:var(--red)">'+reason+'</span></div>';
+  },500);
+}
+function restartGame(){location.reload();}
+
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&currentPage===0)startGame();});
+document.getElementById('pass1').addEventListener('keydown',e=>{if(e.key==='Enter')validatePage1();});
+
+updateQR(0);updateTimerDisplay();updateProgress();
+log('Sistema v5.0 pronto.','sys');
+log('Pressiona ENTER ou INICIAR','sys');
+</script>
+</body>
+</html>
